@@ -1,0 +1,66 @@
+- name: Build and deploy the Med-Gemma FastAPI intake app
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    compose_dir: "{{ playbook_dir }}/.."
+
+  tasks:
+    - name: Verify Docker is available
+      ansible.builtin.command:
+        cmd: docker info
+      changed_when: false
+
+    - name: Stop existing Docker Compose stack
+      ansible.builtin.command:
+        cmd: docker compose down
+        chdir: "{{ compose_dir }}"
+      changed_when: false
+
+    - name: Build and start the Docker Compose stack
+      ansible.builtin.command:
+        cmd: docker compose up -d --build
+        chdir: "{{ compose_dir }}"
+      environment:
+        HF_TOKEN: "{{ lookup('env', 'HF_TOKEN') }}"
+
+    - name: Wait for containers to initialize
+      ansible.builtin.pause:
+        seconds: 10
+
+    - name: Verify if docker ps displays both containers
+      ansible.builtin.command:
+        cmd: docker ps
+      register: docker_ps_output
+
+    - name: Display docker ps output
+      ansible.builtin.debug:
+        var: docker_ps_output.stdout_lines
+
+    - name: Health Verification Block
+      block:
+        - name: Perform silent HTTP probing check
+          ansible.builtin.command:
+            cmd: curl -s -o /dev/null -w "%{http_code}" http://localhost:8501
+          register: curl_output
+          failed_when: curl_output.stdout != "200"
+          
+        - name: Display probe result
+          ansible.builtin.debug:
+            msg: "Probe returned HTTP {{ curl_output.stdout }}"
+            
+      rescue:
+        - name: Dump last 20 execution log rows
+          ansible.builtin.command:
+            cmd: docker compose logs --tail=20
+            chdir: "{{ compose_dir }}"
+          register: docker_logs
+          
+        - name: Print docker logs
+          ansible.builtin.debug:
+            var: docker_logs.stdout_lines
+            
+        - name: Fail the deployment
+          ansible.builtin.fail:
+            msg: "Frontend probing failed. See logs above."

@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+transformers
+accelerate
+torch
+pillow
+requests
+bitsandbytes
+python-multipart

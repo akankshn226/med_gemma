@@ -1,0 +1,25 @@
+services:
+  med-gemma-backend:
+    build: ./FastAPI
+    container_name: medical_ai_backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./storage:/app/storage
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu, utility]
+
+  med-gemma-frontend:
+    build: ./Frontend
+    container_name: medical_ai_frontend
+    ports:
+      - "8501:8501"
+    depends_on:
+      - med-gemma-backend
